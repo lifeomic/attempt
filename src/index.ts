@@ -163,7 +163,11 @@ export async function retry<T> (
 
     if (options.timeout) {
       return new Promise((resolve, reject) => {
+        let timedOut = false;
+
         const timer = setTimeout(() => {
+          timedOut = true;
+
           if (options.handleTimeout) {
             // If calling handleTimeout throws an error that is not wrapped in a promise
             // we want to catch the error and reject.
@@ -183,6 +187,12 @@ export async function retry<T> (
           clearTimeout(timer);
           resolve(result);
         }).catch((err: any) => {
+          if (timedOut) {
+            // The caller already has a result, so there is nothing left to
+            // handle or to try again.
+            return;
+          }
+
           clearTimeout(timer);
           // Calling resolve with a Promise that rejects here will result
           // in an unhandled rejection. Calling `reject` with errors
