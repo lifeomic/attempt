@@ -702,3 +702,29 @@ test('errors after the timeout, when using handleTimeout, should not result in u
 
   t.is(actualError, expectedError);
 });
+
+test('should not make more attempts when an attempt fails after its timeout', async (t) => {
+  let attempts = 0;
+  const handledErrors: any[] = [];
+
+  const err = await t.throws(retry(async () => {
+    attempts++;
+    await sleep(30);
+    throw new Error('failed late');
+  }, {
+    delay: 0,
+    maxAttempts: 3,
+    timeout: 10,
+    handleError: (err) => {
+      handledErrors.push(err);
+    }
+  }));
+
+  t.is(err.code, 'ATTEMPT_TIMEOUT');
+
+  // Give the first attempt time to fail
+  await sleep(100);
+
+  t.is(attempts, 1);
+  t.deepEqual(handledErrors, []);
+});
